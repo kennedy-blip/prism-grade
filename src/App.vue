@@ -66,6 +66,7 @@ const state = reactive({
 
   books: [],
   catalogSources: [],        // free/legal source links from books/manifest.json
+  catalogImportingKey: '',
   activeBookId: null,        // book currently open in reader
   activeBook: null,          // parsed runtime book { ...meta, chapters, toc, spine, blobUrlMap }
   activeChapterIndex: 0,
@@ -476,6 +477,131 @@ function handleDragOver(event) {
 }
 function handleDragLeave(event) {
   event.currentTarget?.classList.remove('dragover');
+}
+
+function catalogImportKey(payload) {
+  if (!payload) return '';
+  if (payload.source === 'archive' && payload.ia) return `ia:${payload.ia}`;
+  if (payload.source === 'gutenberg' && payload.id) return `gutenberg:${payload.id}`;
+  if (payload.url) return `url:${payload.url}`;
+  return payload.key || payload.title || 'catalog';
+}
+
+function makeCatalogBookId(payload) {
+  if (payload?.source === 'archive' && payload.ia) return `catalog-ia-${String(payload.ia).replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 80)}`;
+  if (payload?.source === 'gutenberg' && payload.id) return `catalog-gutenberg-${String(payload.id).replace(/[^0-9]+/g, '').slice(0, 12)}`;
+  if (payload?.url) {
+    // stable-ish id from URL
+    let hash = 0;
+    const s = String(payload.url);
+    for (let i = 0; i < s.length; i++) hash = ((hash << 5) - hash + s.charCodeAt(i)) | 0;
+    return `catalog-url-${Math.abs(hash)}`;
+  }
+  return uid('book');
+}
+
+async function fetchCatalogEpub(payload) {
+  const params = new URLSearchParams();
+  if (payload?.source === 'archive' && payload.ia) {
+    params.set('source', 'archive');
+    params.set('ia', payload.ia);
+  } else if (payload?.source === 'gutenberg' && payload.id) {
+    params.set('source', 'gutenberg');
+    params.set('id', String(payload.id));
+  } else if (payload?.url) {
+    params.set('url', payload.url);
+  } else {
+    throw new Error('No book source was provided.');
+  }
+  const res = await fetch(`/api/fetch-book?${params.toString()}`, { method: 'GET' });
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  if (!res.ok) {
+    let msg = `Fetch failed (${res.status})`;
+    try {
+      if (ct.includes('application/json')) {
+        const j = await res.json();
+        if (j && j.error) msg = j.error;
+      } else {
+        const t = await res.text();
+        if (t && t.length < 300) msg = t;
+      }
+    } catch {}
+    throw new Error(msg);
+  }
+  // Guard: if we accidentally got HTML (SPA fallback) treat as error.
+  if (ct.includes('text/html')) {
+    throw new Error('The book fetch service is not available here. Try deploying the latest version, or import an EPUB file directly.');
+  }
+  const buf = await res.arrayBuffer();
+  if (!buf || buf.byteLength < 100) throw new Error('Downloaded file was empty.');
+  return buf;
+}
+
+async function importCatalogBook(payload) {
+  const key = catalogImportKey(payload);
+  if (state.catalogImportingKey) return;
+  state.catalogImportingKey = key;
+  try {
+    const bookId = makeCatalogBookId(payload);
+    // If already in library, just open it.
+    const existing = (state.books || []).find((b) => b.id === bookId);
+    if (existing) {
+      toast(`“${existing.title}” is already in your library — opening it.`);
+      await openBook(existing.id);
+      return;
+    }
+
+    toast(`Fetching “${payload.title || 'book'}”…`, 'info', 2600);
+    const buf = await fetchCatalogEpub(payload);
+
+    let parsed;
+    try {
+      parsed = await parseEpub(buf);
+    } catch (e) {
+      throw new Error('Downloaded file is not a readable EPUB. Try a different source/format.');
+    }
+
+    const book = makeBookRecordFromParsed(parsed, buf, {
+      id: bookId,
+      title: payload.title || parsed.metadata.title || 'Untitled',
+      author: payload.author || parsed.metadata.creator || 'Unknown author',
+      licence: payload.source === 'gutenberg'
+        ? 'Public Domain (Project Gutenberg)'
+        : (payload.source === 'archive' ? 'Public Domain / Internet Archive (verify item licence)' : 'Imported from free source (verify licence)'),
+      sampler: false,
+      bundled: false,
+      description: 'Imported from a free online source. Saved in your local FolioTide library for offline reading, notes, and highlights.',
+      shelves: ['Free classics', 'Imported'],
+    });
+
+    // Prefer Open Library cover when the EPUB has none.
+    if (!book.coverDataUrl && payload.coverUrl) {
+      book.coverDataUrl = payload.coverUrl;
+    }
+
+    await putBook(book);
+    await loadBooks();
+    toast(`Saved “${book.title}” to your library.`);
+    await openBook(book.id);
+  } catch (e) {
+    console.error('Catalog import failed', e);
+    const msg = e?.message || String(e);
+    toast(`Could not import book: ${msg}`, 'error', 5200);
+  } finally {
+    state.catalogImportingKey = '';
+  }
+}
+
+async function importFromUrl(payload) {
+  const url = String(payload?.url || '').trim();
+  if (!url) return;
+  await importCatalogBook({
+    source: 'url',
+    url,
+    title: '',
+    author: '',
+    key: `url:${url}`,
+  });
 }
 
 /* ---------- Open / read book ---------- */
@@ -1939,10 +2065,13 @@ function onReaderPercentChange(pct) {
                       @open-admin="openAdmin"
                       @share-shelf="copyShareShelfBundle"
                       @receive-share="receiveShareCode"
+                      @import-catalog-book="importCatalogBook"
+                      @import-from-url="importFromUrl"
                       :rbac="state.rbac"
                       :can-sprint="canSprint"
                       :can-pace="canPace"
                       :sources="state.catalogSources"
+              :catalog-importing-key="state.catalogImportingKey"
                     />
                   </div>
 
@@ -2041,10 +2170,13 @@ function onReaderPercentChange(pct) {
                       @open-admin="openAdmin"
                       @share-shelf="copyShareShelfBundle"
                       @receive-share="receiveShareCode"
+                      @import-catalog-book="importCatalogBook"
+                      @import-from-url="importFromUrl"
                       :rbac="state.rbac"
                       :can-sprint="canSprint"
                       :can-pace="canPace"
                       :sources="state.catalogSources"
+              :catalog-importing-key="state.catalogImportingKey"
                     />
                   </div>
                 </main>
@@ -2144,6 +2276,7 @@ function onReaderPercentChange(pct) {
               :can-sprint="canSprint"
               :can-pace="canPace"
               :sources="state.catalogSources"
+              :catalog-importing-key="state.catalogImportingKey"
               @continue="handleContinue"
               @open-book="openBook"
               @open-sheet="openBookSheet"
@@ -2160,6 +2293,8 @@ function onReaderPercentChange(pct) {
               @open-admin="openAdmin"
               @share-shelf="copyShareShelfBundle"
               @receive-share="receiveShareCode"
+                      @import-catalog-book="importCatalogBook"
+                      @import-from-url="importFromUrl"
             />
           </div>
 
