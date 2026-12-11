@@ -1,0 +1,248 @@
+{
+  "meta": {
+    "spec": "FolioTide Section 2 — Domain Math Core golden vectors",
+    "version": "1.0.0-build.58",
+    "notes": [
+      "RSVP golden vector has 9 tokens (the spec text says 8 but the sentence contains 9 words). All 4 named examples match exactly.",
+      "CFI round-trip is the canonical structural test. The spec's 'second body block' description is informal; the structural parse (spineIndex=1, idref=c2, elementSteps=[4,2,1], charOffset=14) is authoritative.",
+      "Layout golden is computed from the committed ADV table + 600-word fixture. Both JS and Rust must produce identical pages.",
+      "Pace tolerances: EWMA/slope/sessionWpm ±0.001, minutesLeft ±0.01. Stored expected values match the spec's stated rounded numbers; exact computed values are also stored."
+    ]
+  },
+  "epub": {
+    "ncxFixtureBase64": "UEsDBBQAAAAAAAAAIVpvYassFAAAABQAAAAIAAAAbWltZXR5cGVhcHBsaWNhdGlvbi9lcHViK3ppcFBLAwQUAAAAAAAAACFaAqnSavsAAAD7AAAAFgAAAE1FVEEtSU5GL2NvbnRhaW5lci54bWw8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCI/Pgo8Y29udGFpbmVyIHZlcnNpb249IjEuMCIgeG1sbnM9InVybjpvYXNpczpuYW1lczp0YzpvcGVuZG9jdW1lbnQ6eG1sbnM6Y29udGFpbmVyIj4KICA8cm9vdGZpbGVzPgogICAgPHJvb3RmaWxlIGZ1bGwtcGF0aD0iT0VCUFMvY29udGVudC5vcGYiIG1lZGlhLXR5cGU9ImFwcGxpY2F0aW9uL29lYnBzLXBhY2thZ2UreG1sIi8+CiAgPC9yb290ZmlsZXM+CjwvY29udGFpbmVyPlBLAwQUAAAAAAAAACFawfvbwT4DAAA+AwAAEQAAAE9FQlBTL2NvbnRlbnQub3BmPD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHBhY2thZ2UgeG1sbnM9Imh0dHA6Ly93d3cuaWRwZi5vcmcvMjAwNy9vcGYiIHZlcnNpb249IjIuMCIgdW5pcXVlLWlkZW50aWZpZXI9ImJvb2tpZCI+CiAgPG1ldGFkYXRhIHhtbG5zOmRjPSJodHRwOi8vcHVybC5vcmcvZGMvZWxlbWVudHMvMS4xLyI+CiAgICA8ZGM6dGl0bGU+VGhlIEdvbGRlbiBCb29rPC9kYzp0aXRsZT4KICAgIDxkYzpjcmVhdG9yPkZvbGlvVGlkZSBUZXN0PC9kYzpjcmVhdG9yPgogICAgPGRjOmxhbmd1YWdlPmVuPC9kYzpsYW5ndWFnZT4KICAgIDxkYzppZGVudGlmaWVyIGlkPSJib29raWQiPnVybjp1dWlkOmZvbGlvdGlkZS1nb2xkZW4tMDAxPC9kYzppZGVudGlmaWVyPgogIDwvbWV0YWRhdGE+CiAgPG1hbmlmZXN0PgogICAgPGl0ZW0gaWQ9Im5jeCIgaHJlZj0idG9jLm5jeCIgbWVkaWEtdHlwZT0iYXBwbGljYXRpb24veC1kdGJuY3greG1sIi8+CiAgICA8aXRlbSBpZD0iYzEiIGhyZWY9ImNoMS54aHRtbCIgbWVkaWEtdHlwZT0iYXBwbGljYXRpb24veGh0bWwreG1sIi8+CiAgICA8aXRlbSBpZD0iYzIiIGhyZWY9ImNoMi54aHRtbCIgbWVkaWEtdHlwZT0iYXBwbGljYXRpb24veGh0bWwreG1sIi8+CiAgICA8aXRlbSBpZD0iYzMiIGhyZWY9ImNoMy54aHRtbCIgbWVkaWEtdHlwZT0iYXBwbGljYXRpb24veGh0bWwreG1sIi8+CiAgPC9tYW5pZmVzdD4KICA8c3BpbmUgdG9jPSJuY3giPgogICAgPGl0ZW1yZWYgaWRyZWY9ImMxIi8+CiAgICA8aXRlbXJlZiBpZHJlZj0iYzIiLz4KICAgIDxpdGVtcmVmIGlkcmVmPSJjMyIvPgogIDwvc3BpbmU+CjwvcGFja2FnZT5QSwMEFAAAAAAAAAAhWvifVcU8AwAAPAMAAA0AAABPRUJQUy90b2MubmN4PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPG5jeCB4bWxucz0iaHR0cDovL3d3dy5kYWlzeS5vcmcvejM5ODYvMjAwNS9uY3gvIiB2ZXJzaW9uPSIyMDA1LTEiPgogIDxoZWFkPjxtZXRhIG5hbWU9ImR0Yjp1aWQiIGNvbnRlbnQ9InVybjp1dWlkOmZvbGlvdGlkZS1nb2xkZW4tMDAxIi8+PC9oZWFkPgogIDxkb2NUaXRsZT48dGV4dD5UaGUgR29sZGVuIEJvb2s8L3RleHQ+PC9kb2NUaXRsZT4KICA8bmF2TWFwPgogICAgPG5hdlBvaW50IGlkPSJucDEiIHBsYXlPcmRlcj0iMSI+CiAgICAgIDxuYXZMYWJlbD48dGV4dD5DaGFwdGVyIDE8L3RleHQ+PC9uYXZMYWJlbD4KICAgICAgPGNvbnRlbnQgc3JjPSJjaDEueGh0bWwiLz4KICAgIDwvbmF2UG9pbnQ+CiAgICA8bmF2UG9pbnQgaWQ9Im5wMiIgcGxheU9yZGVyPSIyIj4KICAgICAgPG5hdkxhYmVsPjx0ZXh0PkNoYXB0ZXIgMjwvdGV4dD48L25hdkxhYmVsPgogICAgICA8Y29udGVudCBzcmM9ImNoMi54aHRtbCIvPgogICAgICA8bmF2UG9pbnQgaWQ9Im5wMmEiIHBsYXlPcmRlcj0iMyI+CiAgICAgICAgPG5hdkxhYmVsPjx0ZXh0PlNlY3Rpb24gMi4xPC90ZXh0PjwvbmF2TGFiZWw+CiAgICAgICAgPGNvbnRlbnQgc3JjPSJjaDIueGh0bWwjczEiLz4KICAgICAgPC9uYXZQb2ludD4KICAgIDwvbmF2UG9pbnQ+CiAgICA8bmF2UG9pbnQgaWQ9Im5wMyIgcGxheU9yZGVyPSI0Ij4KICAgICAgPG5hdkxhYmVsPjx0ZXh0PkNoYXB0ZXIgMzwvdGV4dD48L25hdkxhYmVsPgogICAgICA8Y29udGVudCBzcmM9ImNoMy54aHRtbCIvPgogICAgPC9uYXZQb2ludD4KICA8L25hdk1hcD4KPC9uY3g+UEsDBBQAAAAAAAAAIVo7vSYV6AAAAOgAAAAPAAAAT0VCUFMvY2gxLnhodG1sPD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGh0bWwgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGh0bWwiPgogIDxoZWFkPjx0aXRsZT5DaGFwdGVyIDE8L3RpdGxlPjwvaGVhZD4KICA8Ym9keT4KICAgIDxoMT5DaGFwdGVyIDE8L2gxPgogICAgPHA+VGhpcyBpcyB0aGUgZmlyc3QgY2hhcHRlciBvZiB0aGUgZ29sZGVuIGZpeHR1cmUuPC9wPgogIDwvYm9keT4KPC9odG1sPlBLAwQUAAAAAAAAACFacXwn6kkBAABJAQAADwAAAE9FQlBTL2NoMi54aHRtbDw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9IlVURi04Ij8+CjxodG1sIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hodG1sIj4KICA8aGVhZD48dGl0bGU+Q2hhcHRlciAyPC90aXRsZT48L2hlYWQ+CiAgPGJvZHk+CiAgICA8aDE+Q2hhcHRlciAyPC9oMT4KICAgIDxwPlRoaXMgaXMgdGhlIHNlY29uZCBjaGFwdGVyIHdpdGggYSBzZWN0aW9uIGFuY2hvci48L3A+CiAgICA8aDIgaWQ9InMxIj5TZWN0aW9uIDIuMTwvaDI+CiAgICA8cD5OZXN0ZWQgc2VjdGlvbiBjb250ZW50IGxpdmVzIGhlcmUgZm9yIHRoZSBDRkkgdGVzdC48L3A+CiAgPC9ib2R5Pgo8L2h0bWw+UEsDBBQAAAAAAAAAIVpAOFbk8gAAAPIAAAAPAAAAT0VCUFMvY2gzLnhodG1sPD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGh0bWwgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGh0bWwiPgogIDxoZWFkPjx0aXRsZT5DaGFwdGVyIDM8L3RpdGxlPjwvaGVhZD4KICA8Ym9keT4KICAgIDxoMT5DaGFwdGVyIDM8L2gxPgogICAgPHA+VGhpcyBpcyB0aGUgdGhpcmQgYW5kIGZpbmFsIGNoYXB0ZXIgb2YgdGhlIGdvbGRlbiBmaXh0dXJlLjwvcD4KICA8L2JvZHk+CjwvaHRtbD5QSwECFAAUAAAAAAAAACFab2GrLBQAAAAUAAAACAAAAAAAAAAAAAAAAAAAAAAAbWltZXR5cGVQSwECFAAUAAAAAAAAACFaAqnSavsAAAD7AAAAFgAAAAAAAAAAAAAAAAA6AAAATUVUQS1JTkYvY29udGFpbmVyLnhtbFBLAQIUABQAAAAAAAAAIVrB+9vBPgMAAD4DAAARAAAAAAAAAAAAAAAAAGkBAABPRUJQUy9jb250ZW50Lm9wZlBLAQIUABQAAAAAAAAAIVr4n1XFPAMAADwDAAANAAAAAAAAAAAAAAAAANYEAABPRUJQUy90b2MubmN4UEsBAhQAFAAAAAAAAAAhWju9JhXoAAAA6AAAAA8AAAAAAAAAAAAAAAAAPQgAAE9FQlBTL2NoMS54aHRtbFBLAQIUABQAAAAAAAAAIVpxfCfqSQEAAEkBAAAPAAAAAAAAAAAAAAAAAFIJAABPRUJQUy9jaDIueGh0bWxQSwECFAAUAAAAAAAAACFaQDhW5PIAAADyAAAADwAAAAAAAAAAAAAAAADICgAAT0VCUFMvY2gzLnhodG1sUEsFBgAAAAAHAAcAqwEAAOcLAAAAAA==",
+    "navFixtureBase64": "UEsDBBQAAAAAAAAAIVpvYassFAAAABQAAAAIAAAAbWltZXR5cGVhcHBsaWNhdGlvbi9lcHViK3ppcFBLAwQUAAAAAAAAACFaAqnSavsAAAD7AAAAFgAAAE1FVEEtSU5GL2NvbnRhaW5lci54bWw8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCI/Pgo8Y29udGFpbmVyIHZlcnNpb249IjEuMCIgeG1sbnM9InVybjpvYXNpczpuYW1lczp0YzpvcGVuZG9jdW1lbnQ6eG1sbnM6Y29udGFpbmVyIj4KICA8cm9vdGZpbGVzPgogICAgPHJvb3RmaWxlIGZ1bGwtcGF0aD0iT0VCUFMvY29udGVudC5vcGYiIG1lZGlhLXR5cGU9ImFwcGxpY2F0aW9uL29lYnBzLXBhY2thZ2UreG1sIi8+CiAgPC9yb290ZmlsZXM+CjwvY29udGFpbmVyPlBLAwQUAAAAAAAAACFan/ALi4YDAACGAwAAEQAAAE9FQlBTL2NvbnRlbnQub3BmPD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHBhY2thZ2UgeG1sbnM9Imh0dHA6Ly93d3cuaWRwZi5vcmcvMjAwNy9vcGYiIHZlcnNpb249IjMuMCIgdW5pcXVlLWlkZW50aWZpZXI9ImJvb2tpZCI+CiAgPG1ldGFkYXRhIHhtbG5zOmRjPSJodHRwOi8vcHVybC5vcmcvZGMvZWxlbWVudHMvMS4xLyI+CiAgICA8ZGM6dGl0bGU+VGhlIEdvbGRlbiBCb29rPC9kYzp0aXRsZT4KICAgIDxkYzpjcmVhdG9yPkZvbGlvVGlkZSBUZXN0PC9kYzpjcmVhdG9yPgogICAgPGRjOmxhbmd1YWdlPmVuPC9kYzpsYW5ndWFnZT4KICAgIDxkYzppZGVudGlmaWVyIGlkPSJib29raWQiPnVybjp1dWlkOmZvbGlvdGlkZS1nb2xkZW4tMDAxPC9kYzppZGVudGlmaWVyPgogICAgPG1ldGEgcHJvcGVydHk9ImRjdGVybXM6bW9kaWZpZWQiPjIwMjUtMDEtMDFUMDA6MDA6MDBaPC9tZXRhPgogIDwvbWV0YWRhdGE+CiAgPG1hbmlmZXN0PgogICAgPGl0ZW0gaWQ9Im5hdiIgaHJlZj0ibmF2LnhodG1sIiBtZWRpYS10eXBlPSJhcHBsaWNhdGlvbi94aHRtbCt4bWwiIHByb3BlcnRpZXM9Im5hdiIvPgogICAgPGl0ZW0gaWQ9ImMxIiBocmVmPSJjaDEueGh0bWwiIG1lZGlhLXR5cGU9ImFwcGxpY2F0aW9uL3hodG1sK3htbCIvPgogICAgPGl0ZW0gaWQ9ImMyIiBocmVmPSJjaDIueGh0bWwiIG1lZGlhLXR5cGU9ImFwcGxpY2F0aW9uL3hodG1sK3htbCIvPgogICAgPGl0ZW0gaWQ9ImMzIiBocmVmPSJjaDMueGh0bWwiIG1lZGlhLXR5cGU9ImFwcGxpY2F0aW9uL3hodG1sK3htbCIvPgogIDwvbWFuaWZlc3Q+CiAgPHNwaW5lPgogICAgPGl0ZW1yZWYgaWRyZWY9ImMxIi8+CiAgICA8aXRlbXJlZiBpZHJlZj0iYzIiLz4KICAgIDxpdGVtcmVmIGlkcmVmPSJjMyIvPgogIDwvc3BpbmU+CjwvcGFja2FnZT5QSwMEFAAAAAAAAAAhWlBaXiEuAgAALgIAAA8AAABPRUJQUy9uYXYueGh0bWw8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCI/Pgo8aHRtbCB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94aHRtbCIgeG1sbnM6ZXB1Yj0iaHR0cDovL3d3dy5pZHBmLm9yZy8yMDA3L29wcyI+CiAgPGhlYWQ+PHRpdGxlPk5hdmlnYXRpb248L3RpdGxlPjwvaGVhZD4KICA8Ym9keT4KICAgIDxuYXYgZXB1Yjp0eXBlPSJ0b2MiIGlkPSJ0b2MiPgogICAgICA8aDE+VGFibGUgb2YgQ29udGVudHM8L2gxPgogICAgICA8b2w+CiAgICAgICAgPGxpPjxhIGhyZWY9ImNoMS54aHRtbCI+Q2hhcHRlciAxPC9hPjwvbGk+CiAgICAgICAgPGxpPgogICAgICAgICAgPGEgaHJlZj0iY2gyLnhodG1sIj5DaGFwdGVyIDI8L2E+CiAgICAgICAgICA8b2w+CiAgICAgICAgICAgIDxsaT48YSBocmVmPSJjaDIueGh0bWwjczEiPlNlY3Rpb24gMi4xPC9hPjwvbGk+CiAgICAgICAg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",
+    "expectedMetadata": {
+      "title": "The Golden Book",
+      "creator": "FolioTide Test",
+      "language": "en",
+      "identifier": "urn:uuid:foliotide-golden-001"
+    },
+    "expectedSpine": [
+      "c1",
+      "c2",
+      "c3"
+    ],
+    "expectedToc": [
+      {
+        "label": "Chapter 1",
+        "src": "OEBPS/ch1.xhtml",
+        "children": []
+      },
+      {
+        "label": "Chapter 2",
+        "src": "OEBPS/ch2.xhtml",
+        "children": [
+          {
+            "label": "Section 2.1",
+            "src": "OEBPS/ch2.xhtml#s1",
+            "children": []
+          }
+        ]
+      },
+      {
+        "label": "Chapter 3",
+        "src": "OEBPS/ch3.xhtml",
+        "children": []
+      }
+    ],
+    "cfiRoundTrip": {
+      "cfi": "/6/4[c2]!/4/2/1:14",
+      "parsed": {
+        "spineIndex": 1,
+        "idref": "c2",
+        "elementSteps": [
+          4,
+          2,
+          1
+        ],
+        "charOffset": 14
+      },
+      "roundTrip": "/6/4[c2]!/4/2/1:14",
+      "humanLabel": "chapter c2, first body block, offset 14",
+      "specLabel": "chapter c2, second body block, offset 14 (spec text; structural parse is authoritative)"
+    }
+  },
+  "layout": {
+    "advChecksum": "27d6e354",
+    "config": {
+      "w": 320,
+      "h": 480,
+      "fontSize": 16,
+      "lineHeight": 1.4,
+      "margins": 24
+    },
+    "fixtureWordCount": 600,
+    "fixtureText": "The morning light came through the narrow window and settled on the worn wooden table where a small book lay open beside a cup of cold tea. She had been reading since dawn, following the slow river of sentences across the page, and now the chapter was nearly done. Every line felt like a step along a road she had never walked before, yet somehow remembered.\n\nOutside, the street was waking in its ordinary way. A cart rolled over stone, a door closed, someone called a name that echoed once and faded. None of it reached her. The story held her in its quiet grip, the kind that does not shout but simply refuses to let go. She turned the page and the room seemed to turn with it.\n\nReading, she thought, was not an escape but a kind of arrival. You arrived at another life, another weather, another set of choices. You carried nothing with you except attention, and attention turned out to be enough. The words did their work patiently, building a world from marks on paper, and the world stood.\n\nBy noon the light had moved to the floor. She marked her place with a ribbon and closed the book, not because she wanted to stop but because she wanted the rest of it to last. There is a particular pleasure in knowing a good story is waiting. It makes the hours ahead feel generous, as if time itself had agreed to slow down.\n\nIn the afternoon she returned to it, as one returns to a conversation left mid sentence. The characters were where she had left them, suspended in their moment, and they resumed at once when her eyes found the line. That was the strange courtesy of books. They waited without complaint, holding every detail intact, ready to breathe again the moment someone cared to look.\n\nShe read about a coastal town where the fishermen mended nets by hand and the children learned the names of the wind. The author wrote with a calm precision that made even ordinary things feel exact and bright. A loaf of bread, a cracked blue bowl, the sound of boots on wet boards, each detail carried weight because it had been chosen.\n\nThere was a chapter about loss that moved so quietly she did not notice she had stopped breathing until the sentence ended. Grief in the book was not a storm but a change in the weather, something that altered the light and stayed. She sat with it for a moment, grateful that a story could tell the truth without raising its voice.\n\nLater she thought about why some pages stay with us and others vanish. Perhaps the ones that stay are the ones that find something we already knew but had never said. The book becomes a mirror, not of the face but of the inner life, and what we recognize there is ourselves, rendered in someone else's words.\n\nEvening came, and with it the small rituals of closing the day. She made tea, turned on a lamp, and read the final pages slowly, as if slowness could delay the ending. When the last sentence arrived she let it sit. The room was the same room, but she was not quite the same person who had opened the cover that morning.\n\nShe placed the book on the shelf beside the others and stood for a while, looking at the row of spines. Each one was a door she had walked through. Some doors led to places she visited once. Others had become part of how she saw",
+    "expected": {
+      "wordCount": 600,
+      "pageCount": 5,
+      "linesPerPage": 19,
+      "pages": [
+        [
+          0,
+          116
+        ],
+        [
+          117,
+          237
+        ],
+        [
+          238,
+          358
+        ],
+        [
+          359,
+          482
+        ],
+        [
+          483,
+          599
+        ]
+      ]
+    }
+  },
+  "rsvp": {
+    "sentence": "The quick brown fox jumps over reading. deliberately 2025",
+    "wpm": 300,
+    "baseMs": 200,
+    "expectedRows": [
+      {
+        "word": "The",
+        "orp": 1,
+        "dwellMs": 200
+      },
+      {
+        "word": "quick",
+        "orp": 1,
+        "dwellMs": 200
+      },
+      {
+        "word": "brown",
+        "orp": 1,
+        "dwellMs": 200
+      },
+      {
+        "word": "fox",
+        "orp": 1,
+        "dwellMs": 200
+      },
+      {
+        "word": "jumps",
+        "orp": 1,
+        "dwellMs": 200
+      },
+      {
+        "word": "over",
+        "orp": 1,
+        "dwellMs": 200
+      },
+      {
+        "word": "reading.",
+        "orp": 2,
+        "dwellMs": 280
+      },
+      {
+        "word": "deliberately",
+        "orp": 3,
+        "dwellMs": 240
+      },
+      {
+        "word": "2025",
+        "orp": 1,
+        "dwellMs": 250
+      }
+    ]
+  },
+  "pace": {
+    "buckets": [
+      180,
+      200,
+      190,
+      220,
+      210,
+      230
+    ],
+    "remainingWords": 48000,
+    "avgDailyMinutes": 45,
+    "now": "2025-01-06T20:00:00Z",
+    "expected": {
+      "ema": 206.3867,
+      "emaExact": 206.38671875,
+      "slope": 8.8571,
+      "slopeExact": 8.857142857142858,
+      "sessionWpm": 224.1009,
+      "sessionWpmExact": 224.10100446428572,
+      "minutesLeft": 214.19,
+      "minutesLeftExact": 214.18913366650978,
+      "minutesLeftFormatted": "3 h 34 min",
+      "daysLeft": 5,
+      "finishDate": "2025-01-11"
+    },
+    "tolerances": {
+      "ema": 0.001,
+      "slope": 0.001,
+      "sessionWpm": 0.001,
+      "minutesLeft": 0.01
+    }
+  },
+  "search": {
+    "chapters": [
+      {
+        "href": "chapter1.xhtml",
+        "title": "Chapter 1",
+        "text": "The morning light came through the narrow window. She opened the book."
+      },
+      {
+        "href": "chapter2.xhtml",
+        "title": "Chapter 2",
+        "text": "By noon the light had moved. The shelf was not a collection."
+      }
+    ],
+    "query": "the",
+    "maxResults": 100,
+    "contextChars": 60,
+    "expected": [
+      {
+        "spineIndex": 0,
+        "href": "chapter1.xhtml",
+        "title": "Chapter 1",
+        "offset": 0,
+        "length": 3,
+        "snippet": "The morning light came through the narrow window. She opened th…"
+      },
+      {
+        "spineIndex": 0,
+        "href": "chapter1.xhtml",
+        "title": "Chapter 1",
+        "offset": 31,
+        "length": 3,
+        "snippet": "The morning light came through the narrow window. She opened the book."
+      },
+      {
+        "spineIndex": 0,
+        "href": "chapter1.xhtml",
+        "title": "Chapter 1",
+        "offset": 61,
+        "length": 3,
+        "snippet": "…he morning light came through the narrow window. She opened the book."
+      },
+      {
+        "spineIndex": 1,
+        "href": "chapter2.xhtml",
+        "title": "Chapter 2",
+        "offset": 8,
+        "length": 3,
+        "snippet": "By noon the light had moved. The shelf was not a collection."
+      },
+      {
+        "spineIndex": 1,
+        "href": "chapter2.xhtml",
+        "title": "Chapter 2",
+        "offset": 29,
+        "length": 3,
+        "snippet": "By noon the light had moved. The shelf was not a collection."
+      }
+    ]
+  }
+}
