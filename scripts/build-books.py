@@ -55,9 +55,17 @@ def text_only(html):
     s = re.sub(r'\n\s*\n+', '\n\n', s)
     return s.strip()
 
+def decode_entities(s):
+    s = s.replace('&nbsp;', ' ').replace('&amp;', '&').replace('&lt;', '<').replace('&gt;', '>')
+    s = s.replace('&quot;', '"').replace('&#39;', "'").replace('&rsquo;', "\u2019").replace('&lsquo;', "\u2018")
+    s = s.replace('&rdquo;', "\u201d").replace('&ldquo;', "\u201c").replace('&mdash;', "\u2014").replace('&ndash;', "\u2013")
+    s = re.sub(r'&#(\d+);', lambda m: chr(int(m.group(1))) if int(m.group(1)) < 0x110000 else '', s)
+    s = re.sub(r'&#x([0-9a-fA-F]+);', lambda m: chr(int(m.group(1), 16)) if int(m.group(1), 16) < 0x110000 else '', s)
+    return s
+
 def strip_tags(s):
     s = re.sub(r'<[^>]+>', '', s)
-    s = s.replace('&nbsp;', ' ').replace('&amp;', '&').replace('&lt;', '<').replace('&gt;', '>')
+    s = decode_entities(s)
     s = re.sub(r'\s+', ' ', s).strip()
     return s
 
@@ -364,6 +372,108 @@ def extract_frankenstein_sampler():
     }
     return [title_page, chapter]
 
+def make_title_page(title, author, subtitle_line, note_line):
+    return {
+        'id': 'titlepage',
+        'href': 'titlepage.xhtml',
+        'title': 'Title Page',
+        'body_html': '<div style="margin-top: 20%;">\n'
+                    f'  <h1>{escape_xml(title)}</h1>\n'
+                    f'  <p><strong>{escape_xml(author)}</strong></p>\n'
+                    f'  <p><em>{escape_xml(subtitle_line)}</em></p>\n'
+                    f'  <p style="margin-top:2em; font-size:0.9em;">{escape_xml(note_line)}</p>\n'
+                    '</div>',
+    }
+
+def split_generic_chapters(body, heading_patterns):
+    # Try multiple heading patterns, return (heading, html) list.
+    for pat in heading_patterns:
+        matches = list(re.finditer(pat, body, re.I|re.S))
+        if len(matches) >= 2:
+            sections = []
+            for i, m in enumerate(matches):
+                start = m.start()
+                end = matches[i+1].start() if i+1 < len(matches) else len(body)
+                heading_html = m.group(1) if m.lastindex else m.group(0)
+                heading = strip_tags(heading_html)
+                heading = re.sub(r'\s+', ' ', heading).strip()
+                content = body[start:end]
+                sections.append((heading, content))
+            return sections
+    return []
+
+def extract_generic_book(src_path, title, author, identifier, sampler=False, sampler_max_chapters=0, heading_patterns=None, min_text=120):
+    html = open(src_path, 'r', errors='ignore').read()
+    body = extract_body(clean_gutenberg_html(html))
+
+    if heading_patterns is None:
+        heading_patterns = [
+            r'(<h2\b[^>]*>(?:(?!</?h2\b).)*?(?:CHAPTER|Chapter|BOOK|Book|PART|Part|LETTER|Letter|STAVE|Stave|ADVENTURE|Adventure)\s+[IVXLC0-9A-Za-z\.]+[^<]*</h2>)',
+            r'(<h2\b[^>]*>.*?</h2>)',
+            r'(<h3\b[^>]*>.*?</h3>)',
+            r'(<h1\b[^>]*>.*?</h1>)',
+        ]
+
+    sections = split_generic_chapters(body, heading_patterns)
+
+    chapters = []
+    chapter_num = 0
+    for heading_text, content in sections:
+        # skip TOC / contents / junk headings
+        if heading_text.strip().lower() in ('contents', 'table of contents', 'illustrations', 'list of illustrations', 'index', 'by', ''):
+            continue
+        chapter_num += 1
+        full_body = sanitize_chapter_body(content)
+        # Trim end-of-book markers
+        for marker in ['*** END OF THE PROJECT GUTENBERG', '*** END OF THIS PROJECT GUTENBERG', 'End of the Project Gutenberg', 'End of Project Gutenberg', 'THE END']:
+            idx = full_body.upper().find(marker.upper())
+            if idx > 200:
+                full_body = full_body[:idx]
+                break
+        text_len = len(text_only(full_body))
+        if text_len < min_text:
+            chapter_num -= 1
+            continue
+        # Trim very large trailing license chunks (heuristic)
+        for marker in ['Project Gutenberg License', 'PROJECT GUTENBERG EBOOK', '*** START: FULL LICENSE ***']:
+            idx = full_body.find(marker)
+            if idx > 2000:
+                full_body = full_body[:idx]
+                break
+        chapters.append({
+            'id': f"ch{chapter_num:02d}",
+            'href': f"ch{chapter_num:02d}.xhtml",
+            'title': heading_text or f'Chapter {chapter_num}',
+            'body_html': full_body,
+        })
+        if sampler and sampler_max_chapters and chapter_num >= sampler_max_chapters:
+            # keep only up to sampler_max_chapters (plus title page added later)
+            chapters = chapters[:sampler_max_chapters]
+            break
+
+    # Fallback: single chapter
+    if not chapters:
+        full_body = sanitize_chapter_body(body)
+        for marker in ['*** END OF THE PROJECT GUTENBERG', 'End of the Project Gutenberg', 'THE END']:
+            idx = full_body.upper().find(marker.upper())
+            if idx > 200:
+                full_body = full_body[:idx]
+                break
+        chapters = [{
+            'id': 'ch01',
+            'href': 'ch01.xhtml',
+            'title': title,
+            'body_html': full_body,
+        }]
+
+    subtitle = ('Sampler · Public domain · Project Gutenberg' if sampler else 'Public domain · Project Gutenberg')
+    note = ('This is a sampler bundled with FolioTide. The full text is public domain and available from Project Gutenberg.'
+            if sampler else
+            'This eBook is for the use of anyone anywhere in the United States and most other parts of the world at no cost and with almost no restrictions whatsoever. Public domain (Project Gutenberg).')
+    title_page = make_title_page(title, author, subtitle, note)
+    chapters.insert(0, title_page)
+    return chapters
+
 def main():
     manifest = []
 
@@ -427,8 +537,196 @@ def main():
     })
     print(f"Frankenstein: {len(frank_chapters)} chapters, {os.path.getsize(frank_path)} bytes")
 
+    # The Great Gatsby (full)
+    gatsby_chapters = extract_generic_book(
+        '/tmp/gatsby.htm',
+        'The Great Gatsby', 'F. Scott Fitzgerald', 'urn:uuid:foliotide-gatsby-001',
+        sampler=False,
+        heading_patterns=[
+            r'(<h2\b[^>]*>(?:(?!</?h2\b).)*?(?:CHAPTER|Chapter)\s+[IVXLC0-9]+[^<]*</h2>)',
+            r'(<h2\b[^>]*>.*?</h2>)',
+        ],
+    )
+    gatsby_meta = {'title': 'The Great Gatsby', 'author': 'F. Scott Fitzgerald', 'identifier': 'urn:uuid:foliotide-gatsby-001'}
+    gatsby_path = os.path.join(OUT_DIR, 'the-great-gatsby.epub')
+    build_epub(gatsby_meta, gatsby_chapters, gatsby_path)
+    manifest.append({
+        'id': 'bundled-gatsby',
+        'file': '/books/the-great-gatsby.epub',
+        'title': 'The Great Gatsby',
+        'author': 'F. Scott Fitzgerald',
+        'licence': 'Public domain · Project Gutenberg',
+        'sampler': False,
+        'description': 'The Jazz Age classic, bundled for offline reading (public domain).',
+    })
+    print(f"Gatsby: {len(gatsby_chapters)} chapters, {os.path.getsize(gatsby_path)} bytes")
+
+    # Sherlock Holmes (full)
+    sherlock_chapters = extract_generic_book(
+        '/tmp/sherlock.htm',
+        'The Adventures of Sherlock Holmes', 'Arthur Conan Doyle', 'urn:uuid:foliotide-sherlock-001',
+        sampler=False,
+        heading_patterns=[
+            r'(<h3\b[^>]*>.*?</h3>)',
+        ],
+        min_text=200,
+    )
+    sherlock_meta = {'title': 'The Adventures of Sherlock Holmes', 'author': 'Arthur Conan Doyle', 'identifier': 'urn:uuid:foliotide-sherlock-001'}
+    sherlock_path = os.path.join(OUT_DIR, 'the-adventures-of-sherlock-holmes.epub')
+    build_epub(sherlock_meta, sherlock_chapters, sherlock_path)
+    manifest.append({
+        'id': 'bundled-sherlock',
+        'file': '/books/the-adventures-of-sherlock-holmes.epub',
+        'title': 'The Adventures of Sherlock Holmes',
+        'author': 'Arthur Conan Doyle',
+        'licence': 'Public domain · Project Gutenberg',
+        'sampler': False,
+        'description': 'Twelve Sherlock Holmes mysteries, bundled for offline reading (public domain).',
+    })
+    print(f"Sherlock: {len(sherlock_chapters)} chapters, {os.path.getsize(sherlock_path)} bytes")
+
+    # Wizard of Oz (full)
+    oz_chapters = extract_generic_book(
+        '/tmp/oz.htm',
+        'The Wonderful Wizard of Oz', 'L. Frank Baum', 'urn:uuid:foliotide-oz-001',
+        sampler=False,
+        heading_patterns=[
+            r'(<h3\b[^>]*>(?:(?!</?h3\b).)*?\d+\.\s+[^<]+</h3>)',
+            r'(<h2\b[^>]*>(?:(?!</?h2\b).)*?(?:Chapter|CHAPTER)\s+[IVXLC0-9]+[^<]*</h2>)',
+            r'(<h3\b[^>]*>.*?</h3>)',
+        ],
+    )
+    oz_meta = {'title': 'The Wonderful Wizard of Oz', 'author': 'L. Frank Baum', 'identifier': 'urn:uuid:foliotide-oz-001'}
+    oz_path = os.path.join(OUT_DIR, 'the-wonderful-wizard-of-oz.epub')
+    build_epub(oz_meta, oz_chapters, oz_path)
+    manifest.append({
+        'id': 'bundled-oz',
+        'file': '/books/the-wonderful-wizard-of-oz.epub',
+        'title': 'The Wonderful Wizard of Oz',
+        'author': 'L. Frank Baum',
+        'licence': 'Public domain · Project Gutenberg',
+        'sampler': False,
+        'description': 'Dorothy\'s journey to Oz, bundled for offline reading (public domain).',
+    })
+    print(f"Oz: {len(oz_chapters)} chapters, {os.path.getsize(oz_path)} bytes")
+
+    # The Yellow Wallpaper (full short story)
+    yellow_chapters = extract_generic_book(
+        '/tmp/yellow.htm',
+        'The Yellow Wallpaper', 'Charlotte Perkins Gilman', 'urn:uuid:foliotide-yellow-001',
+        sampler=False,
+        heading_patterns=[
+            r'(<h2\b[^>]*>.*?</h2>)',
+        ],
+    )
+    yellow_meta = {'title': 'The Yellow Wallpaper', 'author': 'Charlotte Perkins Gilman', 'identifier': 'urn:uuid:foliotide-yellow-001'}
+    yellow_path = os.path.join(OUT_DIR, 'the-yellow-wallpaper.epub')
+    build_epub(yellow_meta, yellow_chapters, yellow_path)
+    manifest.append({
+        'id': 'bundled-yellow-wallpaper',
+        'file': '/books/the-yellow-wallpaper.epub',
+        'title': 'The Yellow Wallpaper',
+        'author': 'Charlotte Perkins Gilman',
+        'licence': 'Public domain · Project Gutenberg',
+        'sampler': False,
+        'description': 'A powerful short story, bundled for offline reading (public domain).',
+    })
+    print(f"Yellow Wallpaper: {len(yellow_chapters)} chapters, {os.path.getsize(yellow_path)} bytes")
+
+    # Dracula (sampler - first 5 chapters to keep bundle reasonable)
+    dracula_chapters = extract_generic_book(
+        '/tmp/dracula.htm',
+        'Dracula', 'Bram Stoker', 'urn:uuid:foliotide-dracula-001',
+        sampler=True,
+        sampler_max_chapters=6,  # title + first 5 content sections
+        heading_patterns=[
+            r'(<h2\b[^>]*>(?:(?!</?h2\b).)*?(?:CHAPTER|Chapter)\s+[IVXLC0-9]+[^<]*</h2>)',
+            r'(<h2\b[^>]*>.*?</h2>)',
+        ],
+    )
+    dracula_meta = {'title': 'Dracula (Sampler)', 'author': 'Bram Stoker', 'identifier': 'urn:uuid:foliotide-dracula-001'}
+    dracula_path = os.path.join(OUT_DIR, 'dracula-sampler.epub')
+    build_epub(dracula_meta, dracula_chapters, dracula_path)
+    manifest.append({
+        'id': 'bundled-dracula',
+        'file': '/books/dracula-sampler.epub',
+        'title': 'Dracula',
+        'author': 'Bram Stoker',
+        'licence': 'Public domain · Project Gutenberg · Sampler',
+        'sampler': True,
+        'description': 'An opening sampler of Bram Stoker\'s Dracula (public domain). Full text available from Project Gutenberg.',
+    })
+    print(f"Dracula: {len(dracula_chapters)} chapters, {os.path.getsize(dracula_path)} bytes")
+
+    # A Tale of Two Cities (sampler)
+    two_cities_chapters = extract_generic_book(
+        '/tmp/two_cities.htm',
+        'A Tale of Two Cities', 'Charles Dickens', 'urn:uuid:foliotide-twocities-001',
+        sampler=True,
+        sampler_max_chapters=6,
+        heading_patterns=[
+            r'(<h2\b[^>]*>(?:(?!</?h2\b).)*?(?:CHAPTER|Chapter)\s+[IVXLC0-9]+[^<]*</h2>)',
+            r'(<h2\b[^>]*>.*?</h2>)',
+        ],
+    )
+    two_cities_meta = {'title': 'A Tale of Two Cities (Sampler)', 'author': 'Charles Dickens', 'identifier': 'urn:uuid:foliotide-twocities-001'}
+    two_cities_path = os.path.join(OUT_DIR, 'a-tale-of-two-cities-sampler.epub')
+    build_epub(two_cities_meta, two_cities_chapters, two_cities_path)
+    manifest.append({
+        'id': 'bundled-two-cities',
+        'file': '/books/a-tale-of-two-cities-sampler.epub',
+        'title': 'A Tale of Two Cities',
+        'author': 'Charles Dickens',
+        'licence': 'Public domain · Project Gutenberg · Sampler',
+        'sampler': True,
+        'description': 'An opening sampler of Dickens\'s classic (public domain). Full text available from Project Gutenberg.',
+    })
+    print(f"Two Cities: {len(two_cities_chapters)} chapters, {os.path.getsize(two_cities_path)} bytes")
+
+    sources = [
+        {
+            "id": "gutenberg",
+            "name": "Project Gutenberg",
+            "url": "https://www.gutenberg.org/",
+            "description": "75,000+ free public-domain ebooks. Download EPUBs directly with no account or DRM.",
+            "badge": "EPUB · No account",
+            "license": "Public domain (US)"
+        },
+        {
+            "id": "standard-ebooks",
+            "name": "Standard Ebooks",
+            "url": "https://standardebooks.org/",
+            "description": "Carefully formatted, high-quality public-domain editions (EPUB/azw3/kepub). Free to download.",
+            "badge": "Curated · EPUB",
+            "license": "Public domain"
+        },
+        {
+            "id": "open-library",
+            "name": "Open Library",
+            "url": "https://openlibrary.org/",
+            "description": "Millions of books with borrowing and public-domain access. A trusted Internet Archive project.",
+            "badge": "Borrow / Read",
+            "license": "Mixed (public domain + lending)"
+        },
+        {
+            "id": "internet-archive",
+            "name": "Internet Archive Books",
+            "url": "https://archive.org/details/texts",
+            "description": "Huge public-domain library with downloadable formats, including EPUB where available.",
+            "badge": "Archive · EPUB",
+            "license": "Mixed (public domain + lending)"
+        },
+        {
+            "id": "manybooks",
+            "name": "ManyBooks",
+            "url": "https://manybooks.net/",
+            "description": "Thousands of free public-domain ebooks in multiple formats, including EPUB. No DRM.",
+            "badge": "Free · EPUB",
+            "license": "Public domain / free"
+        }
+    ]
     with open(os.path.join(OUT_DIR, 'manifest.json'), 'w') as f:
-        json.dump({ 'books': manifest }, f, indent=2)
+        json.dump({ 'books': manifest, 'sources': sources }, f, indent=2)
     print('Manifest written.')
 
 if __name__ == '__main__':

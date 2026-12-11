@@ -65,6 +65,7 @@ const state = reactive({
   sharePreviewQr: '',
 
   books: [],
+  catalogSources: [],        // free/legal source links from books/manifest.json
   activeBookId: null,        // book currently open in reader
   activeBook: null,          // parsed runtime book { ...meta, chapters, toc, spine, blobUrlMap }
   activeChapterIndex: 0,
@@ -277,6 +278,18 @@ async function loadSettings() {
 }
 
 /* ---------- Boot & bundled books ---------- */
+async function loadCatalogSources() {
+  try {
+    const res = await fetch('/books/manifest.json');
+    if (!res.ok) return;
+    const manifest = await res.json();
+    state.catalogSources = Array.isArray(manifest.sources) ? manifest.sources : [];
+  } catch (e) {
+    // Non-fatal: the shelf still works without source cards.
+    console.warn('Could not load catalog sources', e);
+  }
+}
+
 async function boot() {
   try {
     await openVault();
@@ -285,10 +298,10 @@ async function boot() {
     await loadSettings();
     applyTheme();
     await loadBooks();
-    if (state.books.length === 0) {
-      await importBundledBooks();
-      await loadBooks();
-    }
+    // Import any bundled books that are missing (safe for upgrades).
+    await importBundledBooks();
+    await loadBooks();
+    await loadCatalogSources();
     state.sessions = await getAllSessions();
     state.outboxDepth = await outboxDepth().catch(() => 0);
     state.ready = true;
@@ -310,8 +323,23 @@ async function importBundledBooks() {
     if (!res.ok) throw new Error('manifest fetch failed');
     const manifest = await res.json();
     const items = manifest.books || [];
+    state.catalogSources = Array.isArray(manifest.sources) ? manifest.sources : [];
+    const existing = new Set((state.books || []).map((b) => b.id));
+    let importedCount = 0;
     for (const item of items) {
       try {
+        if (existing.has(item.id)) {
+          // Backfill shelf tag for previously-imported bundled books (non-destructive).
+          const existingBook = (state.books || []).find((b) => b.id === item.id);
+          if (existingBook && item.bundled !== false) {
+            const shelves = Array.isArray(existingBook.shelves) ? existingBook.shelves : [];
+            if (!shelves.includes('Free classics')) {
+              existingBook.shelves = [...shelves, 'Free classics'];
+              await putBook(existingBook);
+            }
+          }
+          continue;
+        }
         const r = await fetch(item.file);
         if (!r.ok) throw new Error(`fetch failed: ${item.file}`);
         const buf = await r.arrayBuffer();
@@ -322,6 +350,7 @@ async function importBundledBooks() {
           sampler: !!item.sampler,
           bundled: true,
           description: item.description || '',
+          shelves: ['Free classics'],
         });
         // Seed Alice as the "continue reading" book so the 10-second rule lands on first open.
         if (item.id === 'bundled-alice') {
@@ -329,13 +358,18 @@ async function importBundledBooks() {
           book.progress.lastOpened = { value: Date.now(), hlc: { wall: Date.now(), logical: 1, node: 'seed' } };
           book.lastOpenedWall = Date.now();
         } else {
-          // Make sure Alice sorts above others by giving others older timestamps.
+          // Keep bundled books discoverable but below recently-read user books.
           book.lastOpenedWall = 0;
         }
         await putBook(book);
+        existing.add(item.id);
+        importedCount++;
       } catch (e) {
         console.warn('Bundled import failed', item.file, e);
       }
+    }
+    if (importedCount > 0) {
+      console.info(`[FolioTide] Imported ${importedCount} bundled book(s).`);
     }
   } catch (e) {
     console.warn('Could not import bundled books', e);
@@ -360,7 +394,7 @@ function makeBookRecordFromParsed(parsed, arrayBuffer, overrides = {}) {
     description: overrides.description || '',
     epubBlob: new Blob([arrayBuffer], { type: 'application/epub+zip' }),
     coverDataUrl: cover,
-    shelves: [],
+    shelves: Array.isArray(overrides.shelves) ? overrides.shelves : [],
     spine: parsed.spine.map((s) => ({ index: s.index, idref: s.idref, href: s.href, linear: s.linear, title: s.title })),
     toc: parsed.toc,
     tocSource: parsed.tocSource,
@@ -1908,6 +1942,7 @@ function onReaderPercentChange(pct) {
                       :rbac="state.rbac"
                       :can-sprint="canSprint"
                       :can-pace="canPace"
+                      :sources="state.catalogSources"
                     />
                   </div>
 
@@ -2009,6 +2044,7 @@ function onReaderPercentChange(pct) {
                       :rbac="state.rbac"
                       :can-sprint="canSprint"
                       :can-pace="canPace"
+                      :sources="state.catalogSources"
                     />
                   </div>
                 </main>
@@ -2107,6 +2143,7 @@ function onReaderPercentChange(pct) {
               :rbac="state.rbac"
               :can-sprint="canSprint"
               :can-pace="canPace"
+              :sources="state.catalogSources"
               @continue="handleContinue"
               @open-book="openBook"
               @open-sheet="openBookSheet"
