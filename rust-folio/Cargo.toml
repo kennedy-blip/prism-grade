@@ -1,0 +1,23 @@
+[package]
+name = "rust_folio"
+version = "1.0.0"
+edition = "2021"
+description = "FolioTide deterministic engines: EPUB parser + CFI + pagination model (WASM-optional)."
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+deflate = ["flate2"]
+wasm = ["wasm-bindgen", "console_error_panic_hook"]
+
+[dependencies]
+wasm-bindgen = { version = "0.2", optional = true }
+console_error_panic_hook = { version = "0.1", optional = true }
+flate2 = { version = "1", optional = true }
+
+[profile.release]
+opt-level = "s"
+lto = true

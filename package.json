@@ -1,0 +1,27 @@
+{
+  "name": "foliotide",
+  "version": "1.0.0-build.58",
+  "private": true,
+  "type": "module",
+  "description": "FolioTide \u2014 Kindle-class reader and library. Every premium feature free.",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/generate-bootstrap-apk.mjs && vite build",
+    "preview": "vite preview",
+    "test:vectors": "node scripts/run-vectors.mjs",
+    "cap:sync": "cap sync",
+    "cap:android": "cap sync android",
+    "build:web": "vite build",
+    "generate:apk": "node scripts/generate-bootstrap-apk.mjs"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.2.0",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/cli": "^6.2.0",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "vite": "^5.4.14"
+  }
+}

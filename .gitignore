@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+
+# Vite
+*.local
+
+# Rust (optional WASM build artifacts)
+rust-folio/target/
+rust-folio/pkg/
+
+# Android / Capacitor local build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+*.apk
+*.aab
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Generated bootstrap (CI)
+public/foliotide-bootstrap.apk
+public/foliotide-bootstrap.apk.sha256

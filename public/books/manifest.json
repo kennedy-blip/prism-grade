@@ -1,0 +1,31 @@
+{
+  "books": [
+    {
+      "id": "bundled-alice",
+      "file": "/books/alices-adventures-in-wonderland.epub",
+      "title": "Alice's Adventures in Wonderland",
+      "author": "Lewis Carroll",
+      "licence": "Public domain \u00b7 Project Gutenberg",
+      "sampler": false,
+      "description": "The full public-domain classic, bundled for offline reading."
+    },
+    {
+      "id": "bundled-pride",
+      "file": "/books/pride-and-prejudice-sampler.epub",
+      "title": "Pride and Prejudice",
+      "author": "Jane Austen",
+      "licence": "Public domain \u00b7 Project Gutenberg \u00b7 Sampler",
+      "sampler": true,
+      "description": "A first-chapter sampler of Jane Austen's classic (public domain)."
+    },
+    {
+      "id": "bundled-frankenstein",
+      "file": "/books/frankenstein-sampler.epub",
+      "title": "Frankenstein",
+      "author": "Mary Wollstonecraft Shelley",
+      "licence": "Public domain \u00b7 Project Gutenberg \u00b7 Sampler",
+      "sampler": true,
+      "description": "A first-letter sampler of Mary Shelley's classic (public domain)."
+    }
+  ]
+}
