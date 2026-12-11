@@ -1255,6 +1255,7 @@ function gamepadLoop() {
 
 /* ---------- Keyboard shortcuts ---------- */
 function handleKeydown(e) {
+  if (state.introVisible) { dismissIntro(); return; }
   if (state.modal === 'download' && e.key === 'Escape') { state.modal = null; return; }
   if (state.modal === 'admin' && e.key === 'Escape') { state.modal = null; return; }
   if (state.modal === 'gatekeeper' && e.key === 'Escape') { state.modal = null; return; }
@@ -1645,12 +1646,12 @@ onMounted(async () => {
   window.addEventListener('pointermove', handlePointerMove, { passive: true });
   window.addEventListener('resize', resizeCanvas);
 
-  await boot();
-
-  // Intro: 1.5s skippable
+  // Intro: 1.5s skippable (start timer immediately so it never blocks)
   setTimeout(() => {
     if (state.introVisible) dismissIntro();
   }, 1500);
+
+  await boot();
 
   // Init WebGL after DOM is ready.
   await nextTick();
@@ -1845,7 +1846,7 @@ function onReaderPercentChange(pct) {
     <div class="grain-overlay" aria-hidden="true"></div>
 
     <!-- Intro -->
-    <IntroOverlay :visible="state.introVisible" @skip="dismissIntro" />
+    <IntroOverlay v-if="state.introVisible" @dismiss="dismissIntro" @skip="dismissIntro" />
 
     <!-- Phone frame mode -->
     <div v-if="state.viewMode === 'phone'" class="layer-ui" style="z-index:10;">
