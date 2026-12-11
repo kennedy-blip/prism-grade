@@ -5,7 +5,7 @@
       "file": "/books/alices-adventures-in-wonderland.epub",
       "title": "Alice's Adventures in Wonderland",
       "author": "Lewis Carroll",
-      "licence": "Public domain \u00b7 Project Gutenberg",
+      "licence": "Public domain · Project Gutenberg",
       "sampler": false,
       "description": "The full public-domain classic, bundled for offline reading."
     },
@@ -14,7 +14,7 @@
       "file": "/books/pride-and-prejudice-sampler.epub",
       "title": "Pride and Prejudice",
       "author": "Jane Austen",
-      "licence": "Public domain \u00b7 Project Gutenberg \u00b7 Sampler",
+      "licence": "Public domain · Project Gutenberg · Sampler",
       "sampler": true,
       "description": "A first-chapter sampler of Jane Austen's classic (public domain)."
     },
@@ -23,9 +23,105 @@
       "file": "/books/frankenstein-sampler.epub",
       "title": "Frankenstein",
       "author": "Mary Wollstonecraft Shelley",
-      "licence": "Public domain \u00b7 Project Gutenberg \u00b7 Sampler",
+      "licence": "Public domain · Project Gutenberg · Sampler",
       "sampler": true,
       "description": "A first-letter sampler of Mary Shelley's classic (public domain)."
+    },
+    {
+      "id": "bundled-gatsby",
+      "file": "/books/the-great-gatsby.epub",
+      "title": "The Great Gatsby",
+      "author": "F. Scott Fitzgerald",
+      "licence": "Public domain · Project Gutenberg",
+      "sampler": false,
+      "description": "The Jazz Age classic, bundled for offline reading (public domain)."
+    },
+    {
+      "id": "bundled-sherlock",
+      "file": "/books/the-adventures-of-sherlock-holmes.epub",
+      "title": "The Adventures of Sherlock Holmes",
+      "author": "Arthur Conan Doyle",
+      "licence": "Public domain · Project Gutenberg",
+      "sampler": false,
+      "description": "Twelve Sherlock Holmes mysteries, bundled for offline reading (public domain)."
+    },
+    {
+      "id": "bundled-oz",
+      "file": "/books/the-wonderful-wizard-of-oz.epub",
+      "title": "The Wonderful Wizard of Oz",
+      "author": "L. Frank Baum",
+      "licence": "Public domain · Project Gutenberg",
+      "sampler": false,
+      "description": "Dorothy's journey to Oz, bundled for offline reading (public domain)."
+    },
+    {
+      "id": "bundled-yellow-wallpaper",
+      "file": "/books/the-yellow-wallpaper.epub",
+      "title": "The Yellow Wallpaper",
+      "author": "Charlotte Perkins Gilman",
+      "licence": "Public domain · Project Gutenberg",
+      "sampler": false,
+      "description": "A powerful short story, bundled for offline reading (public domain)."
+    },
+    {
+      "id": "bundled-dracula",
+      "file": "/books/dracula-sampler.epub",
+      "title": "Dracula",
+      "author": "Bram Stoker",
+      "licence": "Public domain · Project Gutenberg · Sampler",
+      "sampler": true,
+      "description": "An opening sampler of Bram Stoker's Dracula (public domain). Full text available from Project Gutenberg."
+    },
+    {
+      "id": "bundled-two-cities",
+      "file": "/books/a-tale-of-two-cities-sampler.epub",
+      "title": "A Tale of Two Cities",
+      "author": "Charles Dickens",
+      "licence": "Public domain · Project Gutenberg · Sampler",
+      "sampler": true,
+      "description": "An opening sampler of Dickens's classic (public domain). Full text available from Project Gutenberg."
+    }
+  ],
+  "sources": [
+    {
+      "id": "gutenberg",
+      "name": "Project Gutenberg",
+      "url": "https://www.gutenberg.org/",
+      "description": "75,000+ free public-domain ebooks. Download EPUBs directly with no account or DRM.",
+      "badge": "EPUB · No account",
+      "license": "Public domain (US)"
+    },
+    {
+      "id": "standard-ebooks",
+      "name": "Standard Ebooks",
+      "url": "https://standardebooks.org/",
+      "description": "Carefully formatted, high-quality public-domain editions (EPUB/azw3/kepub). Free to download.",
+      "badge": "Curated · EPUB",
+      "license": "Public domain"
+    },
+    {
+      "id": "open-library",
+      "name": "Open Library",
+      "url": "https://openlibrary.org/",
+      "description": "Millions of books with borrowing and public-domain access. A trusted Internet Archive project.",
+      "badge": "Borrow / Read",
+      "license": "Mixed (public domain + lending)"
+    },
+    {
+      "id": "internet-archive",
+      "name": "Internet Archive Books",
+      "url": "https://archive.org/details/texts",
+      "description": "Huge public-domain library with downloadable formats, including EPUB where available.",
+      "badge": "Archive · EPUB",
+      "license": "Mixed (public domain + lending)"
+    },
+    {
+      "id": "manybooks",
+      "name": "ManyBooks",
+      "url": "https://manybooks.net/",
+      "description": "Thousands of free public-domain ebooks in multiple formats, including EPUB. No DRM.",
+      "badge": "Free · EPUB",
+      "license": "Public domain / free"
     }
   ]
 }

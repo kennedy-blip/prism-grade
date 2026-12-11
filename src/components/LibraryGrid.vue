@@ -2,6 +2,87 @@
 import { computed, ref } from 'vue';
 import { coverGradient, formatPercent } from '../lib/utils.js';
 
+const catalogQuery = ref('');
+const catalogResults = ref([]);
+const catalogBusy = ref(false);
+const catalogError = ref('');
+const catalogSearched = ref(false);
+let catalogTimer = null;
+
+async function searchCatalog() {
+  const q = catalogQuery.value.trim();
+  if (!q) {
+    catalogResults.value = [];
+    catalogSearched.value = false;
+    catalogError.value = '';
+    return;
+  }
+  catalogBusy.value = true;
+  catalogError.value = '';
+  catalogSearched.value = true;
+  try {
+    const url = 'https://openlibrary.org/search.json?' + new URLSearchParams({
+      q,
+      limit: '8',
+      fields: 'key,title,author_name,first_publish_year,edition_count,ebook_access,ia,cover_i,subject',
+    }).toString();
+    const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+    if (!res.ok) throw new Error('Search failed (' + res.status + ')');
+    const data = await res.json();
+    const docs = Array.isArray(data.docs) ? data.docs : [];
+    catalogResults.value = docs.map((d) => {
+      const title = d.title || 'Untitled';
+      const author = Array.isArray(d.author_name) ? d.author_name.slice(0, 2).join(', ') : (d.author_name || 'Unknown author');
+      const year = d.first_publish_year || '';
+      const editions = d.edition_count || 0;
+      const key = d.key || '';
+      const olid = key.startsWith('/works/') ? key.replace('/works/', '') : '';
+      const ia = Array.isArray(d.ia) ? d.ia.find(x => typeof x === 'string' && x.length > 0) : (typeof d.ia === 'string' ? d.ia : '');
+      const coverId = d.cover_i;
+      const coverUrl = coverId ? `https://covers.openlibrary.org/b/id/${coverId}-M.jpg` : '';
+      // Prefer Internet Archive direct epub when available, else Open Library work page.
+      const readUrl = ia
+        ? `https://archive.org/details/${encodeURIComponent(ia)}`
+        : (key ? `https://openlibrary.org${key}` : '');
+      const epubUrl = ia ? `https://archive.org/download/${encodeURIComponent(ia)}/${encodeURIComponent(ia)}.epub` : '';
+      const gutenbergUrl = `https://www.gutenberg.org/ebooks/search/?query=${encodeURIComponent(title + ' ' + (Array.isArray(d.author_name) ? d.author_name[0] : ''))}`;
+      return { title, author, year, editions, readUrl, epubUrl, gutenbergUrl, coverUrl, key, ebookAccess: d.ebook_access || '' };
+    });
+  } catch (e) {
+    console.error('Catalog search failed', e);
+    catalogError.value = 'Could not reach Open Library right now. Check your connection, or use the source links below.';
+    catalogResults.value = [];
+  } finally {
+    catalogBusy.value = false;
+  }
+}
+
+function onCatalogInput(e) {
+  catalogQuery.value = e.target.value;
+  window.clearTimeout(catalogTimer);
+  const v = catalogQuery.value.trim();
+  if (!v) {
+    catalogResults.value = [];
+    catalogSearched.value = false;
+    catalogError.value = '';
+    return;
+  }
+  catalogTimer = window.setTimeout(() => { searchCatalog(); }, 450);
+}
+
+function onCatalogKeydown(e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    window.clearTimeout(catalogTimer);
+    searchCatalog();
+  }
+}
+
+function openExternal(url) {
+  if (!url) return;
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
 const props = defineProps({
   books: { type: Array, default: () => [] },
   filteredBooks: { type: Array, default: () => [] },
@@ -14,6 +95,7 @@ const props = defineProps({
   rbac: { type: String, default: 'Professional' },
   canSprint: { type: Boolean, default: true },
   canPace: { type: Boolean, default: true },
+  sources: { type: Array, default: () => [] },
 });
 
 const emit = defineEmits([
@@ -196,8 +278,115 @@ function coverStyle(book) {
       @change="onFileChange"
     />
 
-    <p style="margin-top:28px; font-size:12px; color:var(--text-faint); line-height:1.7; max-width: 900px;">
-      Bundled classics are real public-domain texts (Project Gutenberg), labelled honestly. Discovery = your EPUB imports + bundled classics. No fake bookstore, no "millions of titles" claim.
+    <section class="sources-section" aria-labelledby="free-sources-heading">
+      <div class="sources-head">
+        <div>
+          <div class="eyebrow">Free &amp; legal sources</div>
+          <h2 id="free-sources-heading" class="sources-title">Discover more books</h2>
+          <p class="sources-sub">
+            FolioTide ships with a curated shelf of public-domain classics you can read right now. Want more? Search free catalogues and grab an EPUB from a trusted source — then import it here in one tap.
+          </p>
+        </div>
+        <div class="sources-count" v-if="books.length">{{ books.length }} in your library</div>
+      </div>
+
+      <div class="catalog-search" role="search" aria-label="Search free books">
+        <div class="catalog-search-bar">
+          <span class="catalog-search-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          </span>
+          <input
+            class="catalog-search-input"
+            type="search"
+            :value="catalogQuery"
+            @input="onCatalogInput"
+            @keydown="onCatalogKeydown"
+            placeholder="Search free books by title or author (e.g. Jane Austen, Sherlock Holmes)…"
+            aria-label="Search free books"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button class="pill-btn sm catalog-search-btn" @click="searchCatalog" :disabled="catalogBusy || !catalogQuery.trim()">
+            {{ catalogBusy ? 'Searching…' : 'Search' }}
+          </button>
+        </div>
+        <div class="catalog-search-meta">
+          <span>Powered by <a class="inline-link" href="https://openlibrary.org" target="_blank" rel="noopener noreferrer">Open Library</a> (open catalogue). Results link to legal sources.</span>
+          <span v-if="catalogSearched && !catalogBusy && catalogResults.length" class="catalog-result-count">{{ catalogResults.length }} result{{ catalogResults.length === 1 ? '' : 's' }}</span>
+        </div>
+      </div>
+
+      <div v-if="catalogError" class="catalog-error" role="status">{{ catalogError }}</div>
+
+      <div v-if="catalogSearched && !catalogBusy && !catalogError && catalogResults.length === 0" class="catalog-empty" role="status">
+        No results for “{{ catalogQuery.trim() }}”. Try a different title/author, or browse the sources below.
+      </div>
+
+      <div v-if="catalogResults.length" class="catalog-results" aria-label="Search results">
+        <article v-for="r in catalogResults" :key="r.key || r.title + r.author" class="catalog-result">
+          <div class="catalog-result-cover" :style="r.coverUrl ? {} : { background: 'linear-gradient(160deg, rgba(214,178,124,0.18), rgba(20,24,32,0.6))' }">
+            <img v-if="r.coverUrl" :src="r.coverUrl" :alt="r.title + ' cover'" loading="lazy" />
+            <div v-else class="catalog-result-cover-fallback" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 4h11a2 2 0 0 1 2 2v12.5a.5.5 0 0 1-.8.4L14 16H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 7h6M8 10h4"/></svg>
+            </div>
+          </div>
+          <div class="catalog-result-body">
+            <div class="catalog-result-title" :title="r.title">{{ r.title }}</div>
+            <div class="catalog-result-author">{{ r.author }}<span v-if="r.year"> · {{ r.year }}</span></div>
+            <div class="catalog-result-meta">
+              <span v-if="r.editions" class="catalog-pill">{{ r.editions }} edition{{ r.editions === 1 ? '' : 's' }}</span>
+              <span v-if="r.ebookAccess === 'public'" class="catalog-pill public">Public domain / open</span>
+              <span v-else-if="r.ebookAccess === 'borrowable'" class="catalog-pill borrow">Borrowable</span>
+            </div>
+            <div class="catalog-result-actions">
+              <a v-if="r.readUrl" class="catalog-action primary" :href="r.readUrl" target="_blank" rel="noopener noreferrer">
+                <span>{{ r.ia ? 'View on Internet Archive' : 'View on Open Library' }}</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+              </a>
+              <a class="catalog-action" :href="r.gutenbergUrl" target="_blank" rel="noopener noreferrer">
+                <span>Gutenberg</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+              </a>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="sources-grid">
+        <a
+          v-for="s in sources"
+          :key="s.id"
+          class="source-card"
+          :href="s.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          :title="s.description"
+        >
+          <div class="source-card-top">
+            <span class="source-badge">{{ s.badge || 'Free' }}</span>
+            <svg class="source-external" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+          </div>
+          <div class="source-name">{{ s.name }}</div>
+          <div class="source-desc">{{ s.description }}</div>
+          <div class="source-cta">
+            <span>Browse library</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+          </div>
+        </a>
+      </div>
+
+      <div class="sources-note">
+        <span class="sources-note-icon" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        </span>
+        <span>
+          <strong>Tip:</strong> Download an <span class="mono">.epub</span> from any source above, then use <button class="inline-link" @click="onPickImport">Import EPUB</button> (or drag &amp; drop) to add it to your FolioTide library. Public-domain titles are free to keep and share.
+        </span>
+      </div>
+    </section>
+
+    <p style="margin-top:28px; font-size:12px; color:var(--text-faint); line-height:1.7; max-width: 980px;">
+      Bundled classics are real public-domain texts sourced from Project Gutenberg and labelled honestly. Discovery = your EPUB imports + the curated public-domain shelf. No fake bookstore, no "millions of titles" claim, no locked content.
     </p>
   </div>
 </template>
