@@ -24,7 +24,7 @@ async function searchCatalog() {
     const url = 'https://openlibrary.org/search.json?' + new URLSearchParams({
       q,
       limit: '8',
-      fields: 'key,title,author_name,first_publish_year,edition_count,ebook_access,ia,cover_i,subject',
+      fields: 'key,title,author_name,first_publish_year,edition_count,ebook_access,ia,cover_i,subject,id_project_gutenberg',
     }).toString();
     const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
     if (!res.ok) throw new Error('Search failed (' + res.status + ')');
@@ -36,17 +36,23 @@ async function searchCatalog() {
       const year = d.first_publish_year || '';
       const editions = d.edition_count || 0;
       const key = d.key || '';
-      const olid = key.startsWith('/works/') ? key.replace('/works/', '') : '';
       const ia = Array.isArray(d.ia) ? d.ia.find(x => typeof x === 'string' && x.length > 0) : (typeof d.ia === 'string' ? d.ia : '');
+      const gutenbergId = Array.isArray(d.id_project_gutenberg)
+        ? String(d.id_project_gutenberg.find(x => String(x).trim()) || '').trim()
+        : (d.id_project_gutenberg ? String(d.id_project_gutenberg).trim() : '');
       const coverId = d.cover_i;
       const coverUrl = coverId ? `https://covers.openlibrary.org/b/id/${coverId}-M.jpg` : '';
-      // Prefer Internet Archive direct epub when available, else Open Library work page.
+      // Prefer Internet Archive page when available, else Open Library work page.
       const readUrl = ia
         ? `https://archive.org/details/${encodeURIComponent(ia)}`
         : (key ? `https://openlibrary.org${key}` : '');
-      const epubUrl = ia ? `https://archive.org/download/${encodeURIComponent(ia)}/${encodeURIComponent(ia)}.epub` : '';
       const gutenbergUrl = `https://www.gutenberg.org/ebooks/search/?query=${encodeURIComponent(title + ' ' + (Array.isArray(d.author_name) ? d.author_name[0] : ''))}`;
-      return { title, author, year, editions, readUrl, epubUrl, gutenbergUrl, coverUrl, key, ebookAccess: d.ebook_access || '' };
+      const ebookAccess = d.ebook_access || '';
+      // We can attempt in-app import when we have an IA id (public/borrowable metadata is imperfect)
+      // or a Gutenberg id. The server/proxy will return a clear error if no EPUB exists.
+      const canImport = Boolean(ia || gutenbergId);
+      const importSource = ia ? { source: 'archive', ia } : (gutenbergId ? { source: 'gutenberg', id: gutenbergId } : null);
+      return { title, author, year, editions, readUrl, gutenbergUrl, coverUrl, key, ia, gutenbergId, ebookAccess, canImport, importSource };
     });
   } catch (e) {
     console.error('Catalog search failed', e);
@@ -78,6 +84,31 @@ function onCatalogKeydown(e) {
   }
 }
 
+const linkImportUrl = ref('');
+const linkImportBusyLocal = ref(false);
+
+function onImportCatalogBook(result) {
+  if (!result || !result.importSource) return;
+  emit('import-catalog-book', {
+    ...result.importSource,
+    title: result.title,
+    author: result.author,
+    coverUrl: result.coverUrl || '',
+    key: result.key || result.ia || result.gutenbergId || result.title,
+  });
+}
+
+function onImportFromUrl() {
+  const url = linkImportUrl.value.trim();
+  if (!url) return;
+  emit('import-from-url', { url });
+}
+
+function isCatalogImporting(result) {
+  const key = result?.key || result?.ia || result?.gutenbergId || result?.title;
+  return props.catalogImportingKey && key && props.catalogImportingKey === key;
+}
+
 function openExternal(url) {
   if (!url) return;
   window.open(url, '_blank', 'noopener,noreferrer');
@@ -96,6 +127,7 @@ const props = defineProps({
   canSprint: { type: Boolean, default: true },
   canPace: { type: Boolean, default: true },
   sources: { type: Array, default: () => [] },
+  catalogImportingKey: { type: String, default: '' },
 });
 
 const emit = defineEmits([
@@ -115,6 +147,8 @@ const emit = defineEmits([
   'open-admin',
   'share-shelf',
   'receive-share',
+  'import-catalog-book',
+  'import-from-url',
 ]);
 
 const fileInput = ref(null);
@@ -311,8 +345,28 @@ function coverStyle(book) {
           </button>
         </div>
         <div class="catalog-search-meta">
-          <span>Powered by <a class="inline-link" href="https://openlibrary.org" target="_blank" rel="noopener noreferrer">Open Library</a> (open catalogue). Results link to legal sources.</span>
+          <span>Powered by <a class="inline-link" href="https://openlibrary.org" target="_blank" rel="noopener noreferrer">Open Library</a>. Pick a result to read it here, or use the source links.</span>
           <span v-if="catalogSearched && !catalogBusy && catalogResults.length" class="catalog-result-count">{{ catalogResults.length }} result{{ catalogResults.length === 1 ? '' : 's' }}</span>
+        </div>
+
+        <div class="catalog-link-import">
+          <label class="catalog-link-label" for="catalog-link-input">Have a book link?</label>
+          <div class="catalog-link-row">
+            <input
+              id="catalog-link-input"
+              class="catalog-link-input"
+              type="url"
+              v-model="linkImportUrl"
+              placeholder="Paste an EPUB link (Gutenberg, Internet Archive, Standard Ebooks…) "
+              spellcheck="false"
+              autocomplete="off"
+              @keydown.enter.prevent="onImportFromUrl"
+            />
+            <button class="pill-btn sm" :disabled="!linkImportUrl.trim() || !!catalogImportingKey" @click="onImportFromUrl">
+              {{ catalogImportingKey && catalogImportingKey.startsWith('url:') ? 'Importing…' : 'Read link' }}
+            </button>
+          </div>
+          <div class="catalog-link-hint">Paste a direct <span class="mono">.epub</span> URL from a supported free source and FolioTide will import it into your library for reading &amp; notes (saved offline).</div>
         </div>
       </div>
 
@@ -339,8 +393,18 @@ function coverStyle(book) {
               <span v-else-if="r.ebookAccess === 'borrowable'" class="catalog-pill borrow">Borrowable</span>
             </div>
             <div class="catalog-result-actions">
-              <a v-if="r.readUrl" class="catalog-action primary" :href="r.readUrl" target="_blank" rel="noopener noreferrer">
-                <span>{{ r.ia ? 'View on Internet Archive' : 'View on Open Library' }}</span>
+              <button
+                v-if="r.canImport"
+                class="catalog-action primary catalog-action-btn"
+                :disabled="!!catalogImportingKey"
+                @click="onImportCatalogBook(r)"
+                :title="r.importSource?.source === 'gutenberg' ? 'Fetch from Project Gutenberg and open in FolioTide' : 'Fetch the EPUB and open it in FolioTide'"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 19h14"/></svg>
+                <span>{{ isCatalogImporting(r) ? 'Importing…' : 'Read in FolioTide' }}</span>
+              </button>
+              <a v-if="r.readUrl" class="catalog-action" :href="r.readUrl" target="_blank" rel="noopener noreferrer">
+                <span>{{ r.ia ? 'Internet Archive' : 'Open Library' }}</span>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
               </a>
               <a class="catalog-action" :href="r.gutenbergUrl" target="_blank" rel="noopener noreferrer">
@@ -380,7 +444,7 @@ function coverStyle(book) {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
         </span>
         <span>
-          <strong>Tip:</strong> Download an <span class="mono">.epub</span> from any source above, then use <button class="inline-link" @click="onPickImport">Import EPUB</button> (or drag &amp; drop) to add it to your FolioTide library. Public-domain titles are free to keep and share.
+          <strong>Tip:</strong> Use <em>Read in FolioTide</em> to pull a public-domain EPUB into your library for reading, notes, highlights, and offline access. You can also paste a direct <span class="mono">.epub</span> link above, or <button class="inline-link" @click="onPickImport">import an EPUB file</button> from your device.
         </span>
       </div>
     </section>
