@@ -41,6 +41,54 @@ function txDone(tx) {
   });
 }
 
+function deproxy(value, seen = new WeakMap()) {
+  if (value === null || typeof value !== 'object') return value;
+  if (typeof value === 'function') return undefined;
+  if (seen.has(value)) return seen.get(value);
+  // Preserve built-in types that IndexedDB can clone.
+  if (value instanceof Blob || value instanceof File || value instanceof ArrayBuffer || value instanceof Date || value instanceof RegExp) return value;
+  if (ArrayBuffer.isView(value)) return value;
+  if (value instanceof Map) {
+    const out = new Map();
+    seen.set(value, out);
+    for (const [k, v] of value) out.set(deproxy(k, seen), deproxy(v, seen));
+    return out;
+  }
+  if (value instanceof Set) {
+    const out = new Set();
+    seen.set(value, out);
+    for (const v of value) out.add(deproxy(v, seen));
+    return out;
+  }
+  if (Array.isArray(value)) {
+    const out = [];
+    seen.set(value, out);
+    for (let i = 0; i < value.length; i++) out.push(deproxy(value[i], seen));
+    return out;
+  }
+  // Plain object or Vue Proxy: copy own enumerable string keys to a plain object.
+  const out = {};
+  seen.set(value, out);
+  for (const key of Object.keys(value)) {
+    const v = deproxy(value[key], seen);
+    if (v !== undefined || Object.prototype.hasOwnProperty.call(value, key)) out[key] = v;
+  }
+  return out;
+}
+
+function toStorable(value) {
+  // Vue reactive() wraps objects in Proxies; IndexedDB structured clone can reject them.
+  // structuredClone deep-copies and preserves Blobs/ArrayBuffers/Dates/etc.
+  if (typeof structuredClone === 'function') {
+    try {
+      return structuredClone(value);
+    } catch (_) {
+      // Fall back to manual deproxy/clone (handles Vue Proxy wrappers).
+    }
+  }
+  return deproxy(value);
+}
+
 export function openVault() {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
@@ -116,7 +164,8 @@ export async function putOne(storeName, value) {
   const db = await getDb();
   const tx = db.transaction(storeName, 'readwrite');
   const store = tx.objectStore(storeName);
-  await reqToPromise(store.put(value));
+  const safe = toStorable(value);
+  await reqToPromise(store.put(safe));
   await txDone(tx);
   return value;
 }
@@ -367,9 +416,10 @@ export async function enqueueOutbox(item) {
     createdAt: Date.now(),
     status: 'pending',
   };
-  const seq = await reqToPromise(store.add(row));
+  const safeRow = toStorable(row);
+  const seq = await reqToPromise(store.add(safeRow));
   await txDone(tx);
-  return { ...row, seq };
+  return { ...safeRow, seq };
 }
 
 export async function getOutboxItems() {
