@@ -194,12 +194,21 @@ async function proxyUrl(rawUrl) {
       'User-Agent': 'FolioTide/1.0 (+https://prism-grade.vercel.app)',
     },
   });
-  if (!res.ok) throw new Error(`Upstream fetch failed (${res.status})`);
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
+      throw new Error('This source blocked direct download (access-restricted or borrow-only). Try a public-domain title or a direct public EPUB link.');
+    }
+    throw new Error(`Upstream fetch failed (${res.status})`);
+  }
   const ct = (res.headers.get('content-type') || '').toLowerCase();
   if (ct.includes('text/html') && !p.endsWith('.epub')) {
     throw new Error('Upstream returned a web page, not an EPUB file');
   }
   const buf = await readBodyLimited(res, MAX_BYTES);
+  const head = buf.slice(0, 200).toString('utf8').trim().toLowerCase();
+  if (head.startsWith('<!doctype html') || head.startsWith('<html') || head.startsWith('<head')) {
+    throw new Error('The source returned a web page instead of a downloadable EPUB (it may be borrow-only or require sign-in).');
+  }
   const nameFromPath = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() || 'book.epub');
   return {
     buf,
@@ -240,10 +249,22 @@ export default async function handler(req, res) {
       const r = await fetchWithTimeout(target.toString(), {
         headers: { 'Accept': 'application/epub+zip,application/octet-stream,*/*', 'User-Agent': 'FolioTide/1.0 (+https://prism-grade.vercel.app)' },
       });
-      if (!r.ok) throw new Error(`Internet Archive download failed (${r.status})`);
+      if (!r.ok) {
+        if (r.status === 401 || r.status === 403) {
+          throw new Error('This Internet Archive item is borrow-only or access-restricted (not a free public-domain download). Try a public-domain title, or use the source link to borrow it on Internet Archive.');
+        }
+        throw new Error(`Internet Archive download failed (${r.status})`);
+      }
       const ct = (r.headers.get('content-type') || '').toLowerCase();
-      if (ct.includes('text/html')) throw new Error('Internet Archive returned a web page instead of an EPUB');
+      if (ct.includes('text/html')) {
+        throw new Error('Internet Archive returned a web page instead of an EPUB file. This item may be borrow-only or unavailable for direct download.');
+      }
       const buf = await readBodyLimited(r, MAX_BYTES);
+      // Extra guard: tiny/HTML-ish payloads sometimes slip through with odd content-types.
+      const head = buf.slice(0, 200).toString('utf8').trim().toLowerCase();
+      if (head.startsWith('<!doctype html') || head.startsWith('<html') || head.startsWith('<head')) {
+        throw new Error('This Internet Archive item did not return a downloadable EPUB (it may be borrow-only). Try a public-domain title, or use the source link.');
+      }
       result = { buf, filename: resolved.filename, sourceUrl: resolved.url, contentType: ct || 'application/epub+zip' };
     } else if (source === 'gutenberg' && id) {
       result = await fetchGutenbergEpub(id);
@@ -278,7 +299,7 @@ export default async function handler(req, res) {
     res.end(result.buf);
   } catch (err) {
     const message = err && err.message ? err.message : 'Failed to fetch book';
-    const status = /Invalid|Missing|not allowlisted|Only https|not allowed|too large|No EPUB/i.test(message) ? 400 : 502;
+    const status = /Invalid|Missing|not allowlisted|Only https|not allowed|too large|No EPUB|borrow-only|access-restricted|sign-in|not a .*downloadable|returned a web page/i.test(message) ? 422 : 502;
     return json(res, status, { error: message });
   }
 }
