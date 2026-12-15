@@ -100,17 +100,45 @@ jobs:
       - name: Install Capacitor Android platform (if missing)
         if: steps.setup_android.outcome == 'success'
         run: |
+          set -euo pipefail
+
+          backup_android_custom() {
+            rm -rf /tmp/android-custom-backup
+            mkdir -p /tmp/android-custom-backup/java /tmp/android-custom-backup/plugins /tmp/android-custom-backup/resxml
+            [ -f android/app/src/main/AndroidManifest.xml ] && cp android/app/src/main/AndroidManifest.xml /tmp/android-custom-backup/AndroidManifest.xml || true
+            [ -f android/app/src/main/java/com/foliotide/app/MainActivity.java ] && cp android/app/src/main/java/com/foliotide/app/MainActivity.java /tmp/android-custom-backup/java/MainActivity.java || true
+            if [ -d android/app/src/main/java/com/foliotide/app/plugins ]; then
+              cp -r android/app/src/main/java/com/foliotide/app/plugins/. /tmp/android-custom-backup/plugins/ || true
+            fi
+            [ -f android/app/src/main/res/xml/file_paths.xml ] && cp android/app/src/main/res/xml/file_paths.xml /tmp/android-custom-backup/resxml/file_paths.xml || true
+          }
+
+          restore_android_custom() {
+            if [ ! -d /tmp/android-custom-backup ]; then return 0; fi
+            mkdir -p android/app/src/main/java/com/foliotide/app/plugins android/app/src/main/res/xml
+            [ -f /tmp/android-custom-backup/AndroidManifest.xml ] && cp /tmp/android-custom-backup/AndroidManifest.xml android/app/src/main/AndroidManifest.xml || true
+            [ -f /tmp/android-custom-backup/java/MainActivity.java ] && cp /tmp/android-custom-backup/java/MainActivity.java android/app/src/main/java/com/foliotide/app/MainActivity.java || true
+            if [ -d /tmp/android-custom-backup/plugins ]; then
+              cp -r /tmp/android-custom-backup/plugins/. android/app/src/main/java/com/foliotide/app/plugins/ || true
+            fi
+            [ -f /tmp/android-custom-backup/resxml/file_paths.xml ] && cp /tmp/android-custom-backup/resxml/file_paths.xml android/app/src/main/res/xml/file_paths.xml || true
+          }
+
           if [ ! -d "android/app" ] || [ ! -f "android/gradlew" ]; then
             echo "Scaffolding Android platform via Capacitor..."
-            npx cap add android || true
+            if [ -d "android" ] && [ ! -f "android/gradlew" ]; then
+              echo "Incomplete android/ directory detected (missing gradlew). Backing up custom files and regenerating scaffold..."
+              backup_android_custom
+              rm -rf android
+            fi
+            npx cap add android
+            restore_android_custom
           fi
+
           # Ensure our plugin sources and resources are present (idempotent).
           mkdir -p android/app/src/main/java/com/foliotide/app/plugins
           mkdir -p android/app/src/main/res/xml
-          cp -f android/app/src/main/java/com/foliotide/app/plugins/FolioReadPlugin.java android/app/src/main/java/com/foliotide/app/plugins/FolioReadPlugin.java 2>/dev/null || true
-          cp -f android/app/src/main/java/com/foliotide/app/plugins/FolioSharePlugin.java android/app/src/main/java/com/foliotide/app/plugins/FolioSharePlugin.java 2>/dev/null || true
-          # If the repo carries canonical plugin sources under android/, they are already in place.
-          echo "Android plugin sources present:" 
+          echo "Android plugin sources present:"
           ls -la android/app/src/main/java/com/foliotide/app/plugins/ || true
 
       - name: Sync Capacitor
