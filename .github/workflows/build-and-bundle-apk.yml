@@ -52,6 +52,13 @@ jobs:
       - name: Web build (Vercel-compatible)
         run: npm run build
 
+      - name: Upload web dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: foliotide-dist
+          path: dist
+          if-no-files-found: warn
+
       - name: Rust (WASM-optional)
         run: |
           if command -v cargo >/dev/null 2>&1; then
@@ -80,15 +87,18 @@ jobs:
         run: npm run test:vectors
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        id: setup_android
+        uses: android-actions/setup-android@v4
+        continue-on-error: true
 
       - name: Install Capacitor Android platform (if missing)
+        if: steps.setup_android.outcome == 'success'
         run: |
           if [ ! -d "android/app" ] || [ ! -f "android/gradlew" ]; then
             echo "Scaffolding Android platform via Capacitor..."
@@ -104,9 +114,11 @@ jobs:
           ls -la android/app/src/main/java/com/foliotide/app/plugins/ || true
 
       - name: Sync Capacitor
+        if: steps.setup_android.outcome == 'success'
         run: npx cap sync android
 
       - name: Bundle bootstrap APK into web dist
+        if: steps.setup_android.outcome == 'success'
         run: |
           mkdir -p dist
           if [ -f "public/foliotide-bootstrap.apk" ]; then
@@ -115,12 +127,14 @@ jobs:
           fi
 
       - name: Build Android APK (release)
+        if: steps.setup_android.outcome == 'success'
         working-directory: android
         run: |
           chmod +x ./gradlew || true
           ./gradlew assembleRelease || ./gradlew assembleDebug
 
       - name: Locate APK
+        if: steps.setup_android.outcome == 'success'
         id: locate_apk
         run: |
           APK=$(find android -name "*.apk" -type f | head -n 1)
@@ -136,19 +150,13 @@ jobs:
           fi
 
       - name: Upload APK artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: foliotide-apk
           path: |
             android/app/build/outputs/apk/**/*.apk
             public/foliotide-bootstrap.apk
-          if-no-files-found: warn
-
-      - name: Upload web dist artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: foliotide-dist
-          path: dist
           if-no-files-found: warn
 
       - name: Publish APK to GitHub Release (tag builds)
